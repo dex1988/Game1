@@ -1,0 +1,39 @@
+name: Create Simple APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - downloads/FoundryTrails.apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Commit APK to repository
+        run: |
+          mkdir -p downloads
+          cp app/build/outputs/apk/debug/app-debug.apk downloads/FoundryTrails.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f downloads/FoundryTrails.apk
+          git diff --cached --quiet || (git commit -m "Update installable APK" && git push)
