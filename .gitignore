@@ -1,0 +1,15 @@
+# Acode Terminal home files
+.android/
+.bashrc
+.cache/
+.gradle/
+
+# Android/Gradle build output
+**/build/
+*.apk
+*.aab
+local.properties
+
+# Editor files
+.idea/
+*.iml
