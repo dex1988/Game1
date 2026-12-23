@@ -7,16 +7,17 @@ Native Android/OpenGL ES prototype for a third-person factory automation game.
 - Drag on the right half: orbit the camera.
 - **BUILD**: places the next machine (extractor, conveyor, smelter, storage) in front of the worker.
 
-## Build a debug APK
+## Download and install
 
-Run:
+After every push to `main`, GitHub Actions builds an installable debug APK and attaches it to a GitHub Release.
 
-`./build-debug.sh`
+1. Open [Releases](https://github.com/dex1988/Game1/releases).
+2. Open the newest **Foundry Trails Debug** release.
+3. Download `app-debug.apk`.
+4. Open the downloaded file on your Galaxy S24 and confirm Android's install/update prompt.
 
-Each successful build publishes the current installable APK here:
+The first release appears after the next project push finishes building. Android requires you to confirm installation; a normal app cannot silently update itself.
 
-`dist/FoundryTrails-debug.apk`
+## Build locally
 
-Open that file on the Galaxy S24 and confirm Android's update prompt. It replaces the existing Foundry Trails installation because every debug build uses the same application ID and debug signing key. Android requires this confirmation; a regular app cannot silently update itself.
-
-The original Gradle output remains at `app/build/outputs/apk/debug/app-debug.apk`.
+Run `./build-debug.sh`. A successful local build publishes `dist/FoundryTrails-debug.apk`.
