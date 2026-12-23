@@ -1,15 +1,17 @@
-name: Build Android APK
+name: Publish installable APK
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - downloads/FoundryTrails.apk
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  debug-apk:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -27,22 +29,25 @@ jobs:
       - name: Install Android platform
         run: yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build debug APK
+      - name: Build installable APK
         run: ./gradlew :app:assembleDebug
 
-      - name: Upload workflow artifact
+      - name: Put APK in repository
+        run: |
+          mkdir -p downloads
+          cp app/build/outputs/apk/debug/app-debug.apk downloads/FoundryTrails.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f downloads/FoundryTrails.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "Update installable APK"
+            git push
+          fi
+
+      - name: Keep a workflow copy
         uses: actions/upload-artifact@v4
         with:
-          name: FoundryTrails-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: FoundryTrails.apk
+          path: downloads/FoundryTrails.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Publish downloadable APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: debug-${{ github.run_number }}
-          name: Foundry Trails Debug ${{ github.run_number }}
-          prerelease: true
-          generate_release_notes: true
-          files: app/build/outputs/apk/debug/app-debug.apk

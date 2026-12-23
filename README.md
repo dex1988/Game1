@@ -9,14 +9,11 @@ Native Android/OpenGL ES prototype for a third-person factory automation game.
 
 ## Download and install
 
-After every push to `main`, GitHub Actions builds an installable debug APK and attaches it to a GitHub Release.
+Download the install file directly: [FoundryTrails.apk](https://github.com/dex1988/Game1/raw/refs/heads/main/downloads/FoundryTrails.apk)
 
-1. Open [Releases](https://github.com/dex1988/Game1/releases).
-2. Open the newest **Foundry Trails Debug** release.
-3. Download `app-debug.apk`.
-4. Open the downloaded file on your Galaxy S24 and confirm Android's install/update prompt.
+Open the downloaded file on your Galaxy S24 and confirm Android's install/update prompt. After every project push, GitHub builds a new `FoundryTrails.apk` and puts it in the repository's `downloads` folder.
 
-The first release appears after the next project push finishes building. Android requires you to confirm installation; a normal app cannot silently update itself.
+The file appears after the next project push finishes building. Android requires you to confirm installation; a normal app cannot silently update itself.
 
 ## Build locally
 
