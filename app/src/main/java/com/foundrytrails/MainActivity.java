@@ -5,6 +5,8 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -24,6 +26,16 @@ public class MainActivity extends Activity {
     private FactoryView factoryView;
     private TextView status;
     private int nextMachine = 0;
+    private final Handler hudHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hudTicker = new Runnable() {
+        @Override public void run() {
+            if (factoryView != null && status != null) {
+                status.setText("FOUNDRY TRAILS  •  Alloy: " + factoryView.renderer.getAlloyBars() + " / 10\n" +
+                        "Build a line: Extractor → Conveyor → Smelter → Storage");
+                hudHandler.postDelayed(this, 250);
+            }
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -38,7 +50,7 @@ public class MainActivity extends Activity {
         root.addView(factoryView);
 
         status = new TextView(this);
-        status.setText("FOUNDRY TRAILS  •  Alloy: 0 / 10\nLeft drag: move  •  Right drag: camera");
+        status.setText("FOUNDRY TRAILS  •  Alloy: 0 / 10\nBuild a line: Extractor → Conveyor → Smelter → Storage");
         status.setTextColor(0xFFF8FAFC);
         status.setTextSize(14);
         status.setPadding(28, 22, 28, 22);
@@ -53,7 +65,7 @@ public class MainActivity extends Activity {
             String[] names = {"Extractor", "Conveyor", "Smelter", "Storage"};
             int type = nextMachine++ % names.length;
             factoryView.queueEvent(() -> factoryView.renderer.placeMachine(type));
-            status.setText("Placed " + names[type] + "\nLeft drag: move  •  Right drag: camera");
+            status.setText("Placed " + names[type] + " •  Production online");
         });
         FrameLayout.LayoutParams buildParams = new FrameLayout.LayoutParams(210, 110, Gravity.BOTTOM | Gravity.RIGHT);
         buildParams.setMargins(0, 0, 28, 24);
@@ -61,8 +73,8 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    @Override public void onResume() { super.onResume(); factoryView.onResume(); }
-    @Override public void onPause() { factoryView.onPause(); super.onPause(); }
+    @Override public void onResume() { super.onResume(); factoryView.onResume(); hudHandler.post(hudTicker); }
+    @Override public void onPause() { hudHandler.removeCallbacks(hudTicker); factoryView.onPause(); super.onPause(); }
 
     private class FactoryView extends GLSurfaceView {
         final FactoryRenderer renderer;
@@ -105,6 +117,8 @@ public class MainActivity extends Activity {
         private final List<Machine> machines = new ArrayList<>();
         private int program, position, mvpHandle, colorHandle;
         private float playerX = 0, playerZ = 3.5f, yaw = 180, pitch = 23, moveX, moveY;
+        private float productionClock;
+        private volatile int alloyBars;
         private long lastFrame;
 
         private static final float[] CUBE = {
@@ -149,6 +163,8 @@ public class MainActivity extends Activity {
             playerX += ((float)Math.sin(radians) * -moveY + (float)Math.cos(radians) * moveX) * dt * 4f;
             playerZ += ((float)Math.cos(radians) * -moveY - (float)Math.sin(radians) * moveX) * dt * 4f;
             playerX = Math.max(-8, Math.min(8, playerX)); playerZ = Math.max(-8, Math.min(8, playerZ));
+            productionClock += dt;
+            alloyBars = Math.min(10, (int) (productionClock / 4f));
 
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
             float camDistance = 8f;
@@ -158,19 +174,54 @@ public class MainActivity extends Activity {
             Matrix.setLookAtM(view, 0, eyeX, eyeY, eyeZ, playerX, .45f, playerZ, 0, 1, 0);
             GLES20.glUseProgram(program);
 
-            drawBox(0, -.35f, 0, 9.5f, .25f, 9.5f, .12f, .20f, .25f, 1);
-            drawBox(playerX, .35f, playerZ, .28f, .70f, .28f, .20f, .80f, 1f, 1);
+            drawBox(0, -.35f, 0, 9.5f, .25f, 9.5f, .09f, .16f, .19f, 1);
+            drawGrid();
+            drawPlayer();
             for (Machine machine : machines) drawMachine(machine);
+            drawMovingOre();
         }
 
         private void drawMachine(Machine m) {
-            float r=.7f,g=.7f,b=.7f;
-            if (m.type == 0) { r=.16f; g=.75f; b=.43f; }
-            if (m.type == 1) { r=.95f; g=.55f; b=.18f; }
-            if (m.type == 2) { r=.90f; g=.25f; b=.20f; }
-            if (m.type == 3) { r=.38f; g=.52f; b=.95f; }
-            drawBox(m.x, .45f, m.z, .75f, .75f, .75f, r,g,b,1);
-            if (m.type == 1) drawBox(m.x, 1.10f, m.z, .95f, .10f, .35f, r,g,b,1);
+            drawBox(m.x, .15f, m.z, 1.0f, .12f, 1.0f, .04f, .06f, .08f, 1);
+            if (m.type == 0) {
+                drawBox(m.x, .55f, m.z, .68f, .55f, .68f, .10f, .42f, .26f, 1);
+                drawBox(m.x, 1.22f, m.z, .30f, .25f, .30f, .18f, .82f, .48f, 1);
+                drawBox(m.x, 1.58f, m.z, .12f, .20f, .12f, .45f, 1f, .72f, 1);
+            } else if (m.type == 1) {
+                drawBox(m.x, .38f, m.z, .98f, .18f, .42f, .12f, .16f, .19f, 1);
+                drawBox(m.x, .59f, m.z, .92f, .06f, .24f, .92f, .50f, .10f, 1);
+                drawBox(m.x-.60f, .67f, m.z, .08f, .14f, .36f, 1f, .73f, .18f, 1);
+                drawBox(m.x+.60f, .67f, m.z, .08f, .14f, .36f, 1f, .73f, .18f, 1);
+            } else if (m.type == 2) {
+                drawBox(m.x, .60f, m.z, .72f, .62f, .72f, .42f, .12f, .10f, 1);
+                drawBox(m.x, .95f, m.z, .50f, .18f, .50f, 1f, .30f, .08f, 1);
+                drawBox(m.x+.42f, 1.35f, m.z, .16f, .55f, .16f, .25f, .28f, .32f, 1);
+                drawBox(m.x, .93f, m.z+.53f, .12f, .12f, .12f, 1f, .72f, .22f, 1);
+            } else {
+                drawBox(m.x, .55f, m.z, .78f, .55f, .78f, .16f, .29f, .62f, 1);
+                drawBox(m.x, 1.23f, m.z, .66f, .12f, .66f, .35f, .62f, 1f, 1);
+                drawBox(m.x, .78f, m.z+.68f, .18f, .22f, .08f, .58f, .86f, 1f, 1);
+            }
+        }
+
+        private void drawGrid() {
+            for (int i = -8; i <= 8; i++) {
+                drawBox(i, -.08f, 0, .012f, .012f, 8.5f, .20f, .32f, .35f, 1);
+                drawBox(0, -.08f, i, 8.5f, .012f, .012f, .20f, .32f, .35f, 1);
+            }
+        }
+
+        private void drawPlayer() {
+            drawBox(playerX, .28f, playerZ, .20f, .35f, .16f, .07f, .20f, .31f, 1);
+            drawBox(playerX, .72f, playerZ, .27f, .20f, .22f, .20f, .75f, 1f, 1);
+            drawBox(playerX, 1.03f, playerZ, .19f, .19f, .19f, 1f, .72f, .45f, 1);
+        }
+
+        private void drawMovingOre() {
+            float phase = (productionClock % 4f) / 4f;
+            float x = -2.55f + phase * 5.10f;
+            drawBox(x, .85f, 0, .14f, .14f, .14f, .45f, .88f, 1f, 1);
+            if (phase > .66f) drawBox(3.0f, .86f, 0, .13f, .13f, .13f, 1f, .78f, .25f, 1);
         }
 
         private void drawBox(float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a) {
@@ -187,6 +238,7 @@ public class MainActivity extends Activity {
             GLES20.glDisableVertexAttribArray(position);
         }
 
+        int getAlloyBars() { return alloyBars; }
         void setMove(float x, float y) { moveX = Math.max(-1, Math.min(1, x)); moveY = Math.max(-1, Math.min(1, y)); }
         void orbit(float dx, float dy) { yaw += dx; pitch = Math.max(8, Math.min(48, pitch + dy)); }
         void placeMachine(int type) {

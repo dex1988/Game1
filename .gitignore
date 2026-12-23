@@ -3,6 +3,8 @@
 .bashrc
 .cache/
 .gradle/
+.git-credentials
+.gitconfig
 
 # Android/Gradle build output
 **/build/
